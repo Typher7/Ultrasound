@@ -1,5 +1,7 @@
 let serial;
-let latestData = 100; // distance in cm
+let flexRaw = 0;
+let distCm = 100;
+let rangeMm = 0;
 
 let openAmount = 0;
 let velocity = 0;
@@ -16,14 +18,12 @@ function setup() {
 function draw() {
   background(30);
 
-  // Close = small distance (something in front of door), Open = far
-  let sensorTarget = map(latestData, 150, 1, 0, 1);
+  // Small distance = door OPEN, far = door CLOSED
+  let sensorTarget = map(distCm, 10, 150, 1, 0);
   sensorTarget = constrain(sensorTarget, 0, 1);
 
-  // Smooth target
   targetOpen = lerp(targetOpen, sensorTarget, 0.1);
 
-  // Spring physics
   let displacement = targetOpen - openAmount;
   let acceleration = k * displacement;
   velocity += acceleration;
@@ -31,9 +31,8 @@ function draw() {
   openAmount += velocity;
   openAmount = constrain(openAmount, 0, 1);
 
-  // LED color: green when object is CLOSE, red when FAR
   let ledColor;
-  if (latestData < 30) {
+  if (distCm < 30) {
     ledColor = color(0, 200, 80);
   } else {
     ledColor = color(220, 50, 50);
@@ -43,19 +42,18 @@ function draw() {
 }
 
 function drawDoor(openAmount, ledColor) {
-  let doorW  = 160;
-  let doorH  = 280;
-  let hinge  = width / 2 - doorW / 2;
-  let doorY  = height / 2 - doorH / 2;
+  let doorW = 160;
+  let doorH = 280;
+  let hinge = width / 2 - doorW / 2;
+  let doorY = height / 2 - doorH / 2;
 
-  // shrink width to simulate door swinging open
-  let visibleW = lerp(doorW, 15, openAmount);
+  let visibleW = lerp(doorW, 0, openAmount);
 
   // door frame
   stroke(180);
   strokeWeight(6);
   noFill();
-  rect(hinge - 10, doorY - 10, doorW + 20, doorH + 20);
+  rect(hinge - 7.5, doorY - 10, doorW + 15, doorH + 15);
 
   // door slab
   fill(180, 120, 60);
@@ -83,10 +81,12 @@ function drawDoor(openAmount, ledColor) {
   textSize(20);
   text(openAmount > 0.5 ? 'OPEN' : 'CLOSED', width / 2, doorY + doorH + 50);
 
-  // distance readout
+  // sensor readouts
   textSize(16);
   textAlign(LEFT);
-  text('Distance (cm): ' + nf(latestData, 1, 2), 20, 30);
+  text('Flex (raw):    ' + flexRaw, 20, 30);
+  text('Distance (cm): ' + nf(distCm, 1, 2), 20, 52);
+  text('Range (mm):   ' + rangeMm, 20, 74);
 }
 
 function setupSerial() {
@@ -103,10 +103,16 @@ function gotData() {
   currentString = currentString.trim();
   if (!currentString) return;
 
-  let num = Number(currentString);
-  if (!isNaN(num)) {
-    latestData = num;
-  }
+  let parts = currentString.split(',');
+  if (parts.length !== 3) return;
+
+  let f = Number(parts[0]);
+  let d = Number(parts[1]);
+  let r = Number(parts[2]);
+
+  if (!isNaN(f)) flexRaw = f;
+  if (!isNaN(d)) distCm = d;
+  if (!isNaN(r)) rangeMm = r;
 }
 
 function windowResized() {
